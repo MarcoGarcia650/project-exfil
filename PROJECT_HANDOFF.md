@@ -317,6 +317,13 @@ Update this file at meaningful checkpoints, before handing off, and before endin
 
 ## Activity log
 
+### 2026-12-12 (AWS cost review; README cost facts) — Claude (VS Code) with user
+- Admin tools on the browse pages: **deployed** (pipeline run 44189935115, all jobs green, approved by the user 2026-11-17). Post-deploy check: live bundle contains the new admin UI; `api.projectexfilout.org/programs` 200; `/admin/removed` 401 when logged out.
+- **User question:** the $30/month AWS budget alerts every month; suspicious? **Finding (read-only Cost Explorer, EC2/RDS/IAM/budget checks): not abuse.** Spend is flat (~$30.25–31.12/month since Sep; Aug $21.25 partial), all us-east-1 + Route 53, all from Exfil's own always-on resources: RDS db.t4g.micro ~$11.5, EC2 t3.micro ~$7.5, 2 public IPv4 (EB EIP + RDS public endpoint) ~$7.2, RDS storage/backups ~$2.7, EBS/Route 53/Secrets Manager ~$1.5. Account plan: **PAID, $0 credits** (no 12-month free tier; only always-free). One EC2 instance in all regions; IAM users = `VetPath-CLI` (AdministratorAccess, long-lived key) + SES SMTP user; roles = EB ×2 + `exfil-github-deploy`; root MFA on, no root keys. Budget "My Monthly Cost Budget" $30 with ACTUAL 85%/100% and FORECASTED 100% alerts, so the forecast alert fires every month at the ~$30.5 run rate. Suggested: raise budget to ~$40 (user's call).
+- README: removed the inaccurate "free-tier eligible" claims and added a **Running cost** section with the breakdown.
+- **Proposed, not decided:** database cost options presented to the user (RDS reserved instance; make RDS private to drop its public IPv4; move to Neon free tier; Supabase free / self-hosting on the EB instance not recommended). No changes made.
+
+
 ### 2026-11-17 (admin tools on the browse pages, local) — Claude (VS Code) with user
 - **User request:** admins edit/update/delete listings and organizations directly on the browse pages (editing previously meant Suggest → admin page; no delete existed). **User decisions (2026-11-17):** listings get **Remove** (hidden everywhere, restorable) plus **Delete permanently** only when no user has saved, discussed or suggested changes to it; organizations can be deleted **only when empty** (no listings in any state, no discussion); editing is **in place**; admins can **archive (with a public reason) / unarchive**.
 - **Schema (additive migration, applied locally):** [20261117215535_admin_remove_and_org_edits](backend/prisma/migrations/20261117215535_admin_remove_and_org_edits/migration.sql): `PublishStatus` gains `REMOVED`; `Program.removedAt`, `Program.removedFromStatus`; `Organization.editedInAppAt`. `REMOVED` is not in `PUBLIC_STATUSES`, so every public endpoint treats it as missing.

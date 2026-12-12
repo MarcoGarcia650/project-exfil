@@ -52,9 +52,9 @@ each listing's and organization's discussion.
 |---|---|---|
 | Backend | Node/Express | Consistency with prior mini-projects; comfortable baseline to build fluency on. |
 | Data access | Prisma | Started with raw SQL to build that fluency directly, but once the deploy target grew to real AWS infra (RDS, Elastic Beanstalk, S3/CloudFront), that infrastructure work became the more interesting problem to spend time on — Prisma buys back the time/complexity budget that raw SQL would've spent on backend plumbing. |
-| Database | PostgreSQL on RDS | Free-tier eligible, and genuine hands-on experience with a managed production database (security groups, subnet groups, managed credentials) rather than a local-only setup. |
+| Database | PostgreSQL on RDS (`db.t4g.micro`) | The smallest managed instance, and genuine hands-on experience with a managed production database (security groups, subnet groups, managed credentials) rather than a local-only setup. It is also the largest line on the bill (see Running cost). |
 | Frontend | React (Vite), not Next.js | Plain React keeps the client/API boundary legible. The trade-off: the public directory is client-rendered, so link previews are generic and search engines see less than a server-rendered site would show. |
-| Backend hosting | Elastic Beanstalk, **single-instance mode** | EB's *default* environment type provisions a load balancer — which is not covered by the AWS free tier and runs ~$16+/mo sitting idle. Single-instance mode skips the ALB entirely while still giving real EB deployment/config experience. |
+| Backend hosting | Elastic Beanstalk, **single-instance mode** | EB's *default* environment type provisions a load balancer, which runs ~$16+/mo sitting idle. Single-instance mode skips the ALB entirely while still giving real EB deployment/config experience. |
 | Frontend hosting | S3 + CloudFront | Static hosting behind a CDN, effectively free at this scale. |
 | API HTTPS | A **second** CloudFront distribution in front of the EB backend | Single-instance EB has no load balancer, and therefore no built-in TLS termination — it only serves HTTP. Once the frontend is served over HTTPS via CloudFront, browsers block API calls to a plain-HTTP backend as mixed content. Fronting EB with its own CloudFront distribution gives it HTTPS for free, without paying for a load balancer just to get a certificate. |
 
@@ -138,6 +138,19 @@ The integration suites reset `exfil_test` to a small fixture set each run (`back
 
 Deployed on AWS: S3 + CloudFront (frontend), Elastic Beanstalk single-instance (backend), RDS Postgres
 (database). See the table above for the reasoning behind each piece.
+
+**Running cost:** about **$30/month**, almost all of it fixed, always-on capacity rather than traffic. The
+account is on AWS's paid plan with no free-tier credits, so only the "always free" allowances apply (which
+cover CloudFront and S3 at this scale). A typical month (November 2026):
+
+| Item | ~$/month |
+|---|---|
+| RDS `db.t4g.micro`, running 24/7 | 11.50 |
+| EC2 `t3.micro` (the Elastic Beanstalk instance), running 24/7 | 7.50 |
+| Two public IPv4 addresses (the server's, and the database's for admin access) | 7.20 |
+| RDS storage (20 GB gp3) and backups | 2.70 |
+| EBS volume (8 GB), Route 53 hosted zone, Secrets Manager secret | 1.55 |
+| CloudFront + S3 | under 0.05 |
 
 **Pipeline** (`.github/workflows/ci.yml`): every push to `main` runs all checks; if they pass, a
 **Release plan** job summarizes the commits and flags any database migrations, and the **Deploy** job
